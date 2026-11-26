@@ -230,98 +230,12 @@
     .card-bio p:last-child { margin-bottom: 0; }
 
     /* ── Music Card ── */
-    .music-link-wrap {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin-bottom: 14px;
-    }
-
-    .song-cover {
-      width: 72px;
-      height: 72px;
-      object-fit: cover;
-      border-radius: var(--radius-sm);
-      flex-shrink: 0;
-      transition: transform 0.25s, opacity 0.25s;
-    }
-
-    .song-meta { min-width: 0; flex: 1; }
-
-    .song-title {
-      margin: 0 0 4px;
-      font-size: 0.95rem;
-      font-weight: 700;
-      line-height: 1.25;
-    }
-
-    .song-artist {
-      margin: 0;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      line-height: 1.25;
-    }
-
-    .song-cover-link { flex-shrink: 0; display: block; line-height: 0; }
-
-    .song-status {
-      margin: 6px 0 0;
-      font-size: 0.75rem;
-      color: var(--text-muted);
-    }
-
-    .live-dot {
-      display: none;
-      width: 8px;
-      height: 8px;
-      margin-right: 8px;
-      border-radius: 50%;
-      background: #1ed760;
-      vertical-align: middle;
-      animation: live-pulse 1.6s ease-in-out infinite;
-    }
-
-    .music-playing .live-dot { display: inline-block; }
-
-    @keyframes live-pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(0.8); }
-    }
-
-    .shuffle-btn {
+    .spotify-embed {
       display: block;
-      text-align: center;
-      text-decoration: none;
-      margin-top: 4px;
       width: 100%;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 10px;
-      background: var(--accent-soft);
-      color: #fff;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .shuffle-btn:hover {
-      background: var(--accent-mid);
-      border-color: var(--border-glow);
-      transform: translateY(-1px);
-    }
-
-    .music-card-changing .song-cover,
-    .music-card-changing .song-title,
-    .music-card-changing .song-artist {
-      opacity: 0.4;
-      transform: scale(0.98);
-    }
-
-    /* Hide the static fallback until the first Spotify response (or failure). */
-    .music-loading .song-cover-link,
-    .music-loading .song-meta {
-      opacity: 0;
+      height: 352px;
+      border: 0;
+      border-radius: var(--radius-sm);
     }
 
     /* ── Location Card ── */
@@ -1143,30 +1057,15 @@
         </div>
 
         <!-- Music -->
-        <div class="card card-music reveal music-loading" id="music-card">
-          <div class="card-label"><span class="live-dot" aria-hidden="true"></span><span id="music-label">Last Played</span></div>
-          <div class="music-link-wrap">
-            <a id="song-cover-link" class="song-cover-link" href="https://open.spotify.com/" target="_blank" rel="noopener">
-              <img
-                id="song-cover"
-                src="images/album-covers/hers.jpg"
-                alt="What Once Was cover art"
-                class="song-cover"
-                loading="eager"
-                decoding="async"
-                fetchpriority="high"
-              />
-            </a>
-            <div class="song-meta">
-              <p id="song-title" class="song-title">What Once Was</p>
-              <p id="song-artist" class="song-artist">Her's</p>
-              <p id="song-status" class="song-status" hidden></p>
-            </div>
-          </div>
-
-          <a id="spotify-link" class="shuffle-btn" href="https://open.spotify.com/" target="_blank" rel="noopener">
-            Open in Spotify
-          </a>
+        <div class="card card-music reveal" id="music-card">
+          <div class="card-label">Current Favorites</div>
+          <iframe
+            class="spotify-embed"
+            title="Joe's Spotify playlist"
+            src="https://open.spotify.com/embed/playlist/3yyYuCEL6PGKI36nvVoY93?utm_source=generator&theme=0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+          ></iframe>
         </div>
 
         <!-- Location -->
@@ -1439,109 +1338,6 @@
     );
 
     document.querySelectorAll(".reveal").forEach(el => revealObserver.observe(el));
-
-    // ── Spotify Now Playing ──
-    const SPOTIFY_API = "https://joebowen-github-io.vercel.app/api/spotify";
-    const SPOTIFY_POLL_MS = 60000;
-
-    const musicCard = document.getElementById("music-card");
-    const musicLabel = document.getElementById("music-label");
-    const songCover = document.getElementById("song-cover");
-    const songCoverLink = document.getElementById("song-cover-link");
-    const songTitle = document.getElementById("song-title");
-    const songArtist = document.getElementById("song-artist");
-    const songStatus = document.getElementById("song-status");
-    const spotifyLink = document.getElementById("spotify-link");
-
-    let lastTrackKey = null;
-
-    function preloadImage(src) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(src);
-        img.onerror = reject;
-        img.src = src;
-      });
-    }
-
-    function timeAgo(iso) {
-      const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-      if (seconds < 60) return "just now";
-      const units = [["day", 86400], ["hour", 3600], ["minute", 60]];
-      for (const [name, size] of units) {
-        const n = Math.floor(seconds / size);
-        if (n >= 1) return `${n} ${name}${n === 1 ? "" : "s"} ago`;
-      }
-      return "just now";
-    }
-
-    async function renderSpotify(data) {
-      const track = data.track;
-      musicCard.classList.toggle("music-playing", data.isPlaying);
-      musicLabel.textContent = data.isPlaying ? "Now Playing" : "Last Played";
-
-      if (data.playedAt) {
-        songStatus.textContent = timeAgo(data.playedAt);
-        songStatus.hidden = false;
-      } else {
-        songStatus.hidden = true;
-      }
-
-      const key = `${track.title}|${track.artist}`;
-      if (key === lastTrackKey) return;
-      lastTrackKey = key;
-
-      musicCard.classList.add("music-card-changing");
-      if (track.cover) {
-        try { await preloadImage(track.cover); } catch {}
-        songCover.src = track.cover;
-      }
-      songCover.alt = `${track.title} cover art`;
-      songTitle.textContent = track.title;
-      songArtist.textContent = track.artist;
-      if (track.url) {
-        songCoverLink.href = track.url;
-        spotifyLink.href = track.url;
-      }
-      requestAnimationFrame(() => musicCard.classList.remove("music-card-changing"));
-    }
-
-    const SPOTIFY_CACHE_KEY = "spotify:last";
-
-    async function updateSpotify() {
-      try {
-        const response = await fetch(SPOTIFY_API, { cache: "no-store" });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (data?.track) {
-          await renderSpotify(data);
-          try { localStorage.setItem(SPOTIFY_CACHE_KEY, JSON.stringify(data)); } catch {}
-        }
-      } catch {
-        // Keep whatever is showing (cached track or static fallback).
-      } finally {
-        musicCard.classList.remove("music-loading");
-      }
-    }
-
-    // Show the last known track instantly on repeat visits instead of the static fallback.
-    let cachedRender = Promise.resolve();
-    try {
-      const cached = JSON.parse(localStorage.getItem(SPOTIFY_CACHE_KEY));
-      if (cached?.track) {
-        cachedRender = renderSpotify(cached)
-          .catch(() => {})
-          .finally(() => musicCard.classList.remove("music-loading"));
-      }
-    } catch {}
-
-    cachedRender.then(updateSpotify);
-    setInterval(() => {
-      if (document.visibilityState === "visible") updateSpotify();
-    }, SPOTIFY_POLL_MS);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") updateSpotify();
-    });
 
     // ── Mini Location Map ──
     const OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
